@@ -10,7 +10,7 @@ Built with FastAPI, LangGraph tool-calling, and SQLite conversation memory.
 
 - **Draft-only replies** — the agent creates drafts (`draft_reply` tool); there is no send tool exposed to the model, and the system prompt says so explicitly.
 - **Three email providers, one interface** — Gmail (Google API + OAuth), Outlook (Microsoft Graph + MSAL device flow), and Yahoo (IMAP/SMTP with an app password) all implement the same async `EmailProvider` abstraction: authenticate, fetch, draft, label.
-- **Google Calendar integration** — a `CalendarProvider` implementation (create/list/delete events) sits behind the same pattern. Note: the calendar tools exist in the agent, but the HTTP route does not yet wire a calendar provider in, so they currently report "Calendar provider not configured" over the API.
+- **Google Calendar integration** — the HTTP chat route wires a `GoogleCalendarProvider` into the agent when Google credentials are configured, so `list_calendar_events` works over the API. Creating events is gated behind `ENABLE_CALENDAR_WRITES` (default `false`); there is no delete tool. If calendar credentials are missing or authentication fails, email features keep working and the calendar tools report "Calendar provider not configured."
 - **Local LLM via Ollama** — LangGraph state graph with tool calling; model is configurable (`OLLAMA_MODEL`, default `gemma3:4b`), temperature 0 for predictable behavior.
 - **Offline fallback** — when the model is unreachable, regex-based handling still fetches your inbox and drafts replies, and tells you plainly when it can't help.
 - **Persistent conversation memory** — per-session chat history and user preferences in SQLite (`agent_memory.db`), so context survives restarts.
@@ -65,10 +65,10 @@ cp .env.example .env           # then fill in your provider settings
 **Gmail** — create an OAuth client in Google Cloud Console, save the client secrets as `credentials.json` in the repo root, then bootstrap a token:
 
 ```bash
-python scripts/google_oauth.py   # writes token.json (gmail.modify scope)
+python scripts/google_oauth.py   # writes token.json (gmail.modify + calendar.events scopes)
 ```
 
-Point `GMAIL_CREDENTIALS_PATH` at the resulting authorized-user file (`token.json`).
+Point `GMAIL_CREDENTIALS_PATH` at the resulting authorized-user file (`token.json`). The same token file is reused for Google Calendar; set `GOOGLE_CALENDAR_CREDENTIALS_PATH` only if you keep a separate calendar token. Existing users: re-run `python scripts/google_oauth.py` (deleting the old `token.json` first) so the token includes the `calendar.events` scope — older tokens minted with only `gmail.modify` cannot call the Calendar API.
 
 **Outlook** — register an app in Microsoft Entra ID with delegated `Mail.ReadWrite` permission, then set `OUTLOOK_CLIENT_ID` and `OUTLOOK_TENANT_ID`. First run uses the MSAL device flow and prints a code to enter in your browser.
 
@@ -109,7 +109,9 @@ All configuration is via environment variables (loaded from `.env` by `python-do
 | --- | --- | --- |
 | `OLLAMA_MODEL` | `gemma3:4b` | Local Ollama model used by the agent |
 | `ENABLE_PROACTIVE_WORKER` | `false` | Set to `true` to start the background Gmail inbox monitor |
-| `GMAIL_CREDENTIALS_PATH` | `credentials.json` (API) / `token.json` (worker) | Path to the Google authorized-user token file |
+| `GMAIL_CREDENTIALS_PATH` | `credentials.json` (API) / `token.json` (worker) | Path to the Google authorized-user token file; also used for Calendar unless overridden below |
+| `GOOGLE_CALENDAR_CREDENTIALS_PATH` | _(falls back to `GMAIL_CREDENTIALS_PATH`)_ | Optional separate Google authorized-user token file for Calendar |
+| `ENABLE_CALENDAR_WRITES` | `false` | Set to `true` to let the agent create calendar events; listing events works either way |
 | `OUTLOOK_CLIENT_ID` | _(empty)_ | Microsoft Entra app (client) ID for Outlook |
 | `OUTLOOK_TENANT_ID` | _(empty)_ | Microsoft Entra tenant ID for Outlook |
 | `YAHOO_USER` | _(empty)_ | Yahoo email address |
@@ -119,6 +121,7 @@ All configuration is via environment variables (loaded from `.env` by `python-do
 
 ## Safety and design decisions
 
+- **Calendar writes are opt-in.** Listing events is read-only and available once Google credentials are configured, but creating an event requires `ENABLE_CALENDAR_WRITES=true`. With writes disabled (the default), the create tool explains that instead of writing, and no delete tool is exposed to the model.
 - **Draft-only, always.** The provider interface includes `send_email`, but the agent is never given a send tool. Every reply lands in Drafts for a human to review and send. This is the core product decision: an assistant that can misread tone shouldn't be able to hit send.
 - **No invented results.** The system prompt requires tool use for inbox/calendar facts and forbids fabricating them; after a tool result, the agent answers directly and briefly.
 - **Local-first inference.** The LLM runs on your machine via Ollama. Email content is sent to your provider's API (unavoidable) but not to a third-party model API.
@@ -157,6 +160,7 @@ scripts/
   google_oauth.py            Google OAuth token bootstrap
 tests/
   services/test_email_agent.py
+  test_calendar_wiring.py
   test_memory_and_models.py
 ```
 

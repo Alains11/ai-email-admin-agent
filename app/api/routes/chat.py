@@ -1,6 +1,7 @@
 """Chat API routes."""
 
 import os
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from app.api.models.chat import ChatRequest, ChatResponse
@@ -8,6 +9,7 @@ from app.services.email_agent import AIService
 from app.integrations.email.gmail import GmailProvider
 from app.integrations.email.outlook import OutlookProvider
 from app.integrations.email.yahoo import YahooProvider
+from app.integrations.calendar.google import GoogleCalendarProvider
 
 router = APIRouter()
 
@@ -27,12 +29,40 @@ def get_provider(request: ChatRequest):
         )
     raise HTTPException(status_code=422, detail="Unsupported provider")
 
+async def get_calendar_provider(request: ChatRequest):
+    """Return an authenticated calendar provider, or None if unavailable.
+
+    Calendar is optional: when no credentials path is configured, the
+    file is missing, or authentication fails, email features keep
+    working and the calendar tools report that they are not configured.
+    """
+    path = (
+        request.credentials.get("calendar_path")
+        or os.getenv("GOOGLE_CALENDAR_CREDENTIALS_PATH")
+        or os.getenv("GMAIL_CREDENTIALS_PATH")
+        or (request.credentials.get("path") if request.provider == "gmail" else None)
+    )
+    if not path or not Path(str(path)).is_file():
+        return None
+    try:
+        calendar_provider = GoogleCalendarProvider(credentials_json=str(path))
+        await calendar_provider.authenticate()
+    except Exception:
+        return None
+    return calendar_provider
+
+
 @router.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
     try:
         provider = get_provider(request)
         await provider.authenticate()
-        ai_service = AIService(provider, session_id=request.session_id)
+        calendar_provider = await get_calendar_provider(request)
+        ai_service = AIService(
+            provider,
+            calendar_provider=calendar_provider,
+            session_id=request.session_id,
+        )
         history = [message.model_dump() for message in request.history]
         response_text = await ai_service.process_request(request.message, history)
     except HTTPException:

@@ -17,6 +17,13 @@ from app.integrations.email.base import EmailProvider
 from app.services.conversation_memory import MemoryService
 
 
+def _env_flag(name: str, default: bool = False) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 class AgentState(TypedDict):
     messages: Annotated[Sequence[BaseMessage], add_messages]
 
@@ -28,9 +35,15 @@ class AIService:
         calendar_provider: Optional[CalendarProvider] = None,
         session_id: str = "default",
         llm: Any | None = None,
+        calendar_writes_enabled: bool | None = None,
     ):
         self.email_provider = email_provider
         self.calendar_provider = calendar_provider
+        self.calendar_writes_enabled = (
+            _env_flag("ENABLE_CALENDAR_WRITES")
+            if calendar_writes_enabled is None
+            else calendar_writes_enabled
+        )
         self.memory = MemoryService()
         self.session_id = session_id
         self.llm = llm or ChatOllama(
@@ -62,7 +75,10 @@ class AIService:
             end_time: str,
             description: Optional[str] = None,
         ) -> str:
-            """Create a calendar event. Times must use ISO 8601 format."""
+            """Create a calendar event if calendar writes are enabled.
+
+            Times must use ISO 8601 format.
+            """
             return await self.tool_create_calendar_event_impl(
                 summary, start_time, end_time, description
             )
@@ -177,6 +193,11 @@ class AIService:
     ) -> str:
         if not self.calendar_provider:
             return "Calendar provider not configured."
+        if not self.calendar_writes_enabled:
+            return (
+                "Calendar writes are disabled. Set ENABLE_CALENDAR_WRITES=true "
+                "to allow the agent to create calendar events."
+            )
         try:
             event = CalendarEvent(
                 summary=summary,
