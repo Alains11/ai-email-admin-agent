@@ -33,3 +33,11 @@ python scripts/chat_cli.py
 ```
 
 To create or refresh a Google OAuth token, run `python scripts/google_oauth.py` from the repository root.
+
+## Development
+
+```sh
+pip install pytest pytest-asyncio pydantic
+python -m pytest tests/ -q
+pre-commit install  # optional: run hooks on commit
+```
