@@ -41,13 +41,13 @@ class OutlookProvider(EmailProvider):
         return response
 
     async def fetch_emails(self, query: Optional[str] = None, limit: int = 10) -> List[EmailMessage]:
-        endpoint = f"https://graph.microsoft.com/v1.0/me/messages"
+        endpoint = "https://graph.microsoft.com/v1.0/me/messages"
         params = {'$top': limit}
         if query:
             params['$filter'] = f"contains(subject, '{query}')"
-            
+
         response = (await self._request("GET", endpoint, params=params)).json()
-        
+
         email_list = []
         for msg in response.get('value', []):
             email_list.append(EmailMessage(

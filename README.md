@@ -37,7 +37,10 @@ To create or refresh a Google OAuth token, run `python scripts/google_oauth.py` 
 ## Development
 
 ```sh
-pip install pytest pytest-asyncio pydantic
+pip install -e ".[dev]"   # or: pip install -r requirements.txt
 python -m pytest tests/ -q
 pre-commit install  # optional: run hooks on commit
 ```
+
+Dependencies are declared in `pyproject.toml` (Python 3.11+; CI runs 3.12).
+GitHub Actions runs the pre-commit hooks and the full test suite on every push.

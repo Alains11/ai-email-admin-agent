@@ -10,4 +10,4 @@ repos:
     rev: v0.17.7
     hooks:
       - id: ruff
-        args: [--select=E9,F]
+        args: [--select=E9, --select=F]

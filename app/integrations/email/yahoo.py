@@ -35,11 +35,11 @@ class YahooProvider(EmailProvider):
         status, messages = await asyncio.to_thread(self.imap_conn.search, None, search_query)
         if status != "OK":
             raise RuntimeError("Yahoo email search failed")
-        
+
         email_ids = messages[0].split()[-limit:]
         email_list = []
 
-        
+
         for e_id in email_ids:
             res, msg_data = await asyncio.to_thread(self.imap_conn.fetch, e_id, "(RFC822)")
             if res != "OK":
@@ -47,10 +47,10 @@ class YahooProvider(EmailProvider):
             for response_part in msg_data:
                 if isinstance(response_part, tuple):
                     msg = email.message_from_bytes(response_part[1])
-                    
+
                     # Safely extract body
                     body = self._get_body(msg)
-                        
+
                     email_list.append(EmailMessage(
                         id=str(e_id),
                         subject=msg['subject'] or "No Subject",

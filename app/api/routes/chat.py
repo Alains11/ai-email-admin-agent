@@ -39,7 +39,7 @@ async def chat(request: ChatRequest):
         raise
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Email provider error: {exc}") from exc
-    
+
     return ChatResponse(response=response_text)
 
 @router.get("/status")

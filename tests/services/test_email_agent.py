@@ -20,7 +20,7 @@ def mock_provider():
 async def test_ai_service_fetch_emails(mock_provider):
     ai_service = AIService(email_provider=mock_provider)
     response = await ai_service.process_request("Fetch my emails")
-    
+
     mock_provider.fetch_emails.assert_called()
     assert "Test Email" in response or "emails" in response.lower()
 
@@ -28,6 +28,6 @@ async def test_ai_service_fetch_emails(mock_provider):
 async def test_ai_service_draft_reply(mock_provider):
     ai_service = AIService(email_provider=mock_provider)
     response = await ai_service.process_request("Draft a reply to email 1 saying I am interested")
-    
+
     mock_provider.draft_email.assert_called()
     assert "draft" in response.lower()

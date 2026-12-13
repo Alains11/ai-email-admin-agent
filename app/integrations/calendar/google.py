@@ -49,7 +49,7 @@ class GoogleCalendarProvider(CalendarProvider):
             orderBy='startTime'
         )
         events_result = await asyncio.to_thread(request.execute)
-        
+
         events = events_result.get('items', [])
         calendar_events = []
         for event in events:

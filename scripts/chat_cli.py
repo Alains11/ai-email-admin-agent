@@ -6,24 +6,24 @@ import requests
 async def main():
     print("--- AI Email Admin Agent CLI ---")
     print("Type 'exit' or 'quit' to stop.")
-    
+
     # Configuration
     API_URL = "http://127.0.0.1:8000/api/v1/chat"
     provider = input("Enter email provider (gmail/yahoo/outlook) [yahoo]: ") or "yahoo"
     session_id = input("Enter session ID [default]: ") or "default"
-    
+
     while True:
         user_input = input("\nYou: ")
         if user_input.lower() in ["exit", "quit"]:
             break
-            
+
         payload = {
             "message": user_input,
             "provider": provider,
             "credentials": {},
             "session_id": session_id
         }
-        
+
         try:
             response = requests.post(API_URL, json=payload)
             if response.status_code == 200:

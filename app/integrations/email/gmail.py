@@ -32,7 +32,7 @@ class GmailProvider(EmailProvider):
             headers = detail['payload']['headers']
             subject = next((h['value'] for h in headers if h['name'] == 'Subject'), 'No Subject')
             sender = next((h['value'] for h in headers if h['name'] == 'From'), 'Unknown')
-            
+
             email_list.append(EmailMessage(
                 id=msg['id'],
                 subject=subject,
