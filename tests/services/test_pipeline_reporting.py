@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 from app.services.pipeline_reporting import (
     RecruiterThread,
@@ -10,7 +10,7 @@ from app.services.pipeline_reporting import (
     stale_threads,
 )
 
-NOW = datetime(2026, 12, 30, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 30, tzinfo=UTC)
 
 
 def sample():

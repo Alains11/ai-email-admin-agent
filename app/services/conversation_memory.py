@@ -1,7 +1,7 @@
 """SQLite-backed conversation memory."""
 
 import sqlite3
-from typing import List, Dict, Any, Optional
+from typing import Any
 
 class MemoryService:
     def __init__(self, db_path: str = "agent_memory.db"):
@@ -35,7 +35,7 @@ class MemoryService:
             )
             conn.commit()
 
-    def get_history(self, session_id: str, limit: int = 10) -> List[Dict[str, Any]]:
+    def get_history(self, session_id: str, limit: int = 10) -> list[dict[str, Any]]:
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.execute(
                 "SELECT role, content FROM chat_history WHERE session_id = ? ORDER BY id DESC LIMIT ?",
@@ -51,7 +51,7 @@ class MemoryService:
             )
             conn.commit()
 
-    def get_preference(self, key: str) -> Optional[str]:
+    def get_preference(self, key: str) -> str | None:
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.execute("SELECT value FROM user_preferences WHERE key = ?", (key,))
             row = cursor.fetchone()

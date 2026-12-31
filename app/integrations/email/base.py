@@ -1,5 +1,4 @@
 from abc import ABC, abstractmethod
-from typing import List, Optional
 from pydantic import BaseModel
 
 class EmailMessage(BaseModel):
@@ -8,7 +7,7 @@ class EmailMessage(BaseModel):
     sender: str
     body: str
     date: str
-    labels: List[str] = []
+    labels: list[str] = []
 
 class EmailProvider(ABC):
     @abstractmethod
@@ -17,7 +16,7 @@ class EmailProvider(ABC):
         pass
 
     @abstractmethod
-    async def fetch_emails(self, query: Optional[str] = None, limit: int = 10) -> List[EmailMessage]:
+    async def fetch_emails(self, query: str | None = None, limit: int = 10) -> list[EmailMessage]:
         """Fetch emails based on a query."""
         pass
 

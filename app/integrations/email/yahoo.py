@@ -5,7 +5,6 @@ import asyncio
 from email.utils import formatdate
 from email.mime.text import MIMEText
 from app.integrations.email.base import EmailProvider, EmailMessage
-from typing import List, Optional
 
 class YahooProvider(EmailProvider):
     def __init__(self, email_user: str, password: str):
@@ -22,7 +21,7 @@ class YahooProvider(EmailProvider):
         self.smtp_conn = await asyncio.to_thread(smtplib.SMTP_SSL, "smtp.mail.yahoo.com", 465)
         await asyncio.to_thread(self.smtp_conn.login, self.email_user, self.password)
 
-    async def fetch_emails(self, query: Optional[str] = None, limit: int = 10) -> List[EmailMessage]:
+    async def fetch_emails(self, query: str | None = None, limit: int = 10) -> list[EmailMessage]:
         if not self.imap_conn:
             raise RuntimeError("Yahoo provider is not authenticated")
         status, _ = await asyncio.to_thread(self.imap_conn.select, "inbox")

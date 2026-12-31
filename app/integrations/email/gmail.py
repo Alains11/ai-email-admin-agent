@@ -4,7 +4,6 @@ from email.mime.text import MIMEText
 from googleapiclient.discovery import build
 from google.oauth2.credentials import Credentials
 from app.integrations.email.base import EmailProvider, EmailMessage
-from typing import List, Optional
 
 class GmailProvider(EmailProvider):
 
@@ -18,7 +17,7 @@ class GmailProvider(EmailProvider):
         )
         self.service = await asyncio.to_thread(build, 'gmail', 'v1', credentials=creds)
 
-    async def fetch_emails(self, query: Optional[str] = None, limit: int = 10) -> List[EmailMessage]:
+    async def fetch_emails(self, query: str | None = None, limit: int = 10) -> list[EmailMessage]:
         if not self.service:
             raise RuntimeError("Gmail provider is not authenticated")
         request = self.service.users().messages().list(userId='me', q=query, maxResults=limit)
