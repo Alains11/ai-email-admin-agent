@@ -1,6 +1,6 @@
 """Tests for calendar wiring, safety gating, and graceful degradation."""
 
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -32,8 +32,8 @@ def make_calendar_provider():
             CalendarEvent(
                 id="event_1",
                 summary="Planning",
-                start_time=datetime(2026, 12, 14, 15, tzinfo=timezone.utc),
-                end_time=datetime(2026, 12, 14, 16, tzinfo=timezone.utc),
+                start_time=datetime(2026, 12, 14, 15, tzinfo=UTC),
+                end_time=datetime(2026, 12, 14, 16, tzinfo=UTC),
             )
         ]
     )

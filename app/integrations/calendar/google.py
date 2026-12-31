@@ -1,6 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
-from typing import List
+from datetime import datetime, UTC
 
 from googleapiclient.discovery import build
 from google.oauth2.credentials import Credentials
@@ -21,8 +20,8 @@ class GoogleCalendarProvider(CalendarProvider):
     @staticmethod
     def _rfc3339(value: datetime) -> str:
         if value.tzinfo is None:
-            value = value.replace(tzinfo=timezone.utc)
-        return value.astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')
+            value = value.replace(tzinfo=UTC)
+        return value.astimezone(UTC).isoformat().replace('+00:00', 'Z')
 
     async def create_event(self, event: CalendarEvent) -> str:
         event_body = {
@@ -38,7 +37,7 @@ class GoogleCalendarProvider(CalendarProvider):
         created_event = await asyncio.to_thread(request.execute)
         return created_event.get('id')
 
-    async def list_events(self, start_time: datetime, end_time: datetime) -> List[CalendarEvent]:
+    async def list_events(self, start_time: datetime, end_time: datetime) -> list[CalendarEvent]:
         if not self.service:
             raise RuntimeError("Google Calendar provider is not authenticated")
         request = self.service.events().list(

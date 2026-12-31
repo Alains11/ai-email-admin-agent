@@ -42,7 +42,7 @@ app = FastAPI(title="AI Email Assistant API", lifespan=lifespan)
 async def add_timeout_middleware(request: Request, call_next):
     try:
         return await asyncio.wait_for(call_next(request), timeout=30.0)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         return JSONResponse(status_code=504, content={"detail": "Request timed out after 30 seconds"})
 
 

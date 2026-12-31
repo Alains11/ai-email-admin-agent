@@ -3,7 +3,8 @@
 import os
 import re
 from datetime import datetime
-from typing import Any, Annotated, Optional, Sequence, TypedDict
+from typing import Any, Annotated, TypedDict
+from collections.abc import Sequence
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from langchain_core.tools import tool
@@ -38,7 +39,7 @@ class AIService:
     def __init__(
         self,
         email_provider: EmailProvider,
-        calendar_provider: Optional[CalendarProvider] = None,
+        calendar_provider: CalendarProvider | None = None,
         session_id: str = "default",
         llm: Any | None = None,
         calendar_writes_enabled: bool | None = None,
@@ -79,7 +80,7 @@ class AIService:
 
     def _setup_graph(self):
         @tool("fetch_emails")
-        async def fetch_emails(query: Optional[str] = None) -> list[dict[str, Any]]:
+        async def fetch_emails(query: str | None = None) -> list[dict[str, Any]]:
             """Fetch inbox emails, optionally filtered by a search query."""
             return await self.tool_fetch_emails_impl(query=query)
 
@@ -98,7 +99,7 @@ class AIService:
             summary: str,
             start_time: str,
             end_time: str,
-            description: Optional[str] = None,
+            description: str | None = None,
         ) -> str:
             """Create a calendar event if calendar writes are enabled.
 
@@ -194,7 +195,7 @@ class AIService:
         )
 
     async def tool_fetch_emails_impl(
-        self, query: Optional[str] = None
+        self, query: str | None = None
     ) -> list[dict[str, Any]]:
         emails = await self.email_provider.fetch_emails(query=query)
         self._trace(
@@ -235,7 +236,7 @@ class AIService:
         return f"Email {email_id} labeled as {label}"
 
     async def tool_create_calendar_event_impl(
-        self, summary: str, start_time: str, end_time: str, description: Optional[str] = None
+        self, summary: str, start_time: str, end_time: str, description: str | None = None
     ) -> str:
         if not self.calendar_provider:
             self._trace(
@@ -316,7 +317,7 @@ class AIService:
         )
 
     async def process_request(
-        self, user_input: str, chat_history: Optional[list[dict[str, str]]] = None
+        self, user_input: str, chat_history: list[dict[str, str]] | None = None
     ) -> str:
         stored_history = self.memory.get_history(self.session_id)
         combined_history = stored_history + (chat_history or [])

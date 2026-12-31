@@ -42,7 +42,7 @@ The layering is deliberate: routes only translate HTTP to service calls, the age
 
 ### Prerequisites
 
-- Python 3.11+ (CI runs 3.12)
+- Python 3.12+ (CI runs 3.12–3.14)
 - [Ollama](https://ollama.com) running locally with the configured model pulled:
 
   ```bash

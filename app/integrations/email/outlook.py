@@ -2,7 +2,6 @@ import msal
 import requests
 import asyncio
 from app.integrations.email.base import EmailProvider, EmailMessage
-from typing import List, Optional
 
 class OutlookProvider(EmailProvider):
     def __init__(self, client_id: str, tenant_id: str):
@@ -40,7 +39,7 @@ class OutlookProvider(EmailProvider):
         response.raise_for_status()
         return response
 
-    async def fetch_emails(self, query: Optional[str] = None, limit: int = 10) -> List[EmailMessage]:
+    async def fetch_emails(self, query: str | None = None, limit: int = 10) -> list[EmailMessage]:
         endpoint = "https://graph.microsoft.com/v1.0/me/messages"
         params = {'$top': limit}
         if query:

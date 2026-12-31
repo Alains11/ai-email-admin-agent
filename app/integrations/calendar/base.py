@@ -1,15 +1,14 @@
 from abc import ABC, abstractmethod
-from typing import List, Optional
 from pydantic import BaseModel
 from datetime import datetime
 
 class CalendarEvent(BaseModel):
-    id: Optional[str] = None
+    id: str | None = None
     summary: str
-    description: Optional[str] = None
+    description: str | None = None
     start_time: datetime
     end_time: datetime
-    location: Optional[str] = None
+    location: str | None = None
 
 class CalendarProvider(ABC):
     @abstractmethod
@@ -23,7 +22,7 @@ class CalendarProvider(ABC):
         pass
 
     @abstractmethod
-    async def list_events(self, start_time: datetime, end_time: datetime) -> List[CalendarEvent]:
+    async def list_events(self, start_time: datetime, end_time: datetime) -> list[CalendarEvent]:
         """List events within a time range."""
         pass
 

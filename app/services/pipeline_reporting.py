@@ -9,8 +9,9 @@ a spreadsheet without a schema migration.
 
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Iterable, Mapping, Optional
+from datetime import datetime, UTC
+from typing import Any
+from collections.abc import Iterable, Mapping
 
 # Ordered funnel. Terminal stages sit outside the funnel: a closed thread
 # still counts as having reached every stage up to its furthest_stage.
@@ -44,8 +45,8 @@ class RecruiterThread:
     recruiter: str = ""
     # Furthest funnel stage reached; defaults to current stage. Set this
     # for terminal threads (e.g. rejected after a screen).
-    furthest_stage: Optional[str] = None
-    last_activity: Optional[datetime] = None
+    furthest_stage: str | None = None
+    last_activity: datetime | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -131,12 +132,12 @@ def breakdown(threads: Iterable[Any], key: str) -> dict[str, dict[str, Any]]:
 def stale_threads(
     threads: Iterable[Any],
     stale_days: int = 14,
-    now: Optional[datetime] = None,
+    now: datetime | None = None,
 ) -> list[RecruiterThread]:
     """Non-terminal threads with no activity for at least stale_days."""
-    moment = now or datetime.now(timezone.utc)
+    moment = now or datetime.now(UTC)
     if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=timezone.utc)
+        moment = moment.replace(tzinfo=UTC)
     stale = []
     for item in threads:
         thread = _coerce(item)
@@ -144,7 +145,7 @@ def stale_threads(
             continue
         last = thread.last_activity
         if last.tzinfo is None:
-            last = last.replace(tzinfo=timezone.utc)
+            last = last.replace(tzinfo=UTC)
         if (moment - last).days >= stale_days:
             stale.append(thread)
     return sorted(stale, key=lambda t: t.last_activity or moment)
@@ -153,7 +154,7 @@ def stale_threads(
 def pipeline_report(
     threads: Iterable[Any],
     stale_days: int = 14,
-    now: Optional[datetime] = None,
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     """Full report: totals, stages, conversion, breakdowns, stale list."""
     coerced = [_coerce(t) for t in threads]
