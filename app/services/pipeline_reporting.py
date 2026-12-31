@@ -8,10 +8,10 @@ a spreadsheet without a schema migration.
 """
 
 from collections import Counter
-from dataclasses import dataclass, field
-from datetime import datetime, UTC
-from typing import Any
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
 
 # Ordered funnel. Terminal stages sit outside the funnel: a closed thread
 # still counts as having reached every stage up to its furthest_stage.
