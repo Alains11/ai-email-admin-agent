@@ -15,6 +15,12 @@ from langgraph.prebuilt import ToolNode
 from app.integrations.calendar.base import CalendarProvider, CalendarEvent
 from app.integrations.email.base import EmailProvider
 from app.services.conversation_memory import MemoryService
+from app.services.model_registry import select_model
+from app.services.traces import make_trace, safe_emit_trace, trace_path_from_env
+
+# The Loop: this repo is the "operate" pillar.
+LOOP_REPO = "ai-email-admin-agent"
+LOOP_PILLAR = "operate"
 
 
 def _env_flag(name: str, default: bool = False) -> bool:
@@ -46,11 +52,30 @@ class AIService:
         )
         self.memory = MemoryService()
         self.session_id = session_id
-        self.llm = llm or ChatOllama(
-            model=os.getenv("OLLAMA_MODEL", "gemma3:4b"),
-            temperature=0,
-        )
+        if llm is not None:
+            self.llm = llm
+            self.model_name = getattr(llm, "model", None)
+        else:
+            # Registry-driven selection (LOOP_REGISTRY_URL /
+            # LOOP_REGISTRY_FILE, gate-passed/promoted only), falling
+            # back to $OLLAMA_MODEL / gemma3:4b. Never raises.
+            self.model_name = select_model()
+            self.llm = ChatOllama(model=self.model_name, temperature=0)
         self.graph = self._setup_graph()
+
+    def _trace(self, event: str, severity: str = "info", **payload: Any) -> None:
+        """Emit a Loop action trace; tracing must never break the flow."""
+        try:
+            trace = make_trace(
+                repo=LOOP_REPO,
+                pillar=LOOP_PILLAR,
+                event=event,
+                severity=severity,
+                payload=payload,
+            )
+            safe_emit_trace(trace_path_from_env(), trace)
+        except Exception:  # noqa: BLE001,S110 - tracing must never break the flow
+            pass
 
     def _setup_graph(self):
         @tool("fetch_emails")
@@ -172,28 +197,61 @@ class AIService:
         self, query: Optional[str] = None
     ) -> list[dict[str, Any]]:
         emails = await self.email_provider.fetch_emails(query=query)
+        self._trace(
+            "email.fetch.completed",
+            session_id=self.session_id,
+            query_present=bool(query),
+            result_count=len(emails),
+        )
         return [email.model_dump() for email in emails]
 
     async def tool_draft_reply_impl(self, email_id: str, body: str) -> str:
         emails = await self.email_provider.fetch_emails(query=None, limit=100)
         original = next((email for email in emails if email.id == email_id), None)
         if not original:
+            self._trace(
+                "email.draft_reply.not_found",
+                severity="warning",
+                session_id=self.session_id,
+            )
             return "Could not find the original email to reply to."
         draft_id = await self.email_provider.draft_email(
             original.sender, f"Re: {original.subject}", body
+        )
+        self._trace(
+            "email.draft_reply.created",
+            session_id=self.session_id,
+            draft_id=str(draft_id),
         )
         return f"Draft created successfully with ID: {draft_id}"
 
     async def tool_update_label_impl(self, email_id: str, label: str) -> str:
         await self.email_provider.update_label(email_id, label)
+        self._trace(
+            "email.label.updated",
+            session_id=self.session_id,
+            label=label,
+        )
         return f"Email {email_id} labeled as {label}"
 
     async def tool_create_calendar_event_impl(
         self, summary: str, start_time: str, end_time: str, description: Optional[str] = None
     ) -> str:
         if not self.calendar_provider:
+            self._trace(
+                "calendar.event.create.skipped",
+                severity="warning",
+                session_id=self.session_id,
+                reason="provider_not_configured",
+            )
             return "Calendar provider not configured."
         if not self.calendar_writes_enabled:
+            self._trace(
+                "calendar.event.create.skipped",
+                severity="warning",
+                session_id=self.session_id,
+                reason="writes_disabled",
+            )
             return (
                 "Calendar writes are disabled. Set ENABLE_CALENDAR_WRITES=true "
                 "to allow the agent to create calendar events."
@@ -206,10 +264,27 @@ class AIService:
                 end_time=datetime.fromisoformat(end_time),
             )
             event_id = await self.calendar_provider.create_event(event)
+            self._trace(
+                "calendar.event.created",
+                session_id=self.session_id,
+                event_id=str(event_id),
+            )
             return f"Appointment scheduled successfully with ID: {event_id}"
         except ValueError:
+            self._trace(
+                "calendar.event.create.failed",
+                severity="warning",
+                session_id=self.session_id,
+                reason="invalid_datetime",
+            )
             return "Times must be valid ISO 8601 datetimes."
         except Exception as exc:
+            self._trace(
+                "calendar.event.create.failed",
+                severity="error",
+                session_id=self.session_id,
+                error_type=type(exc).__name__,
+            )
             return f"Failed to schedule appointment: {exc}"
 
     async def tool_list_calendar_events_impl(self, start_time: str, end_time: str) -> str:
@@ -222,7 +297,18 @@ class AIService:
         except ValueError:
             return "Times must be valid ISO 8601 datetimes."
         except Exception as exc:
+            self._trace(
+                "calendar.event.list.failed",
+                severity="error",
+                session_id=self.session_id,
+                error_type=type(exc).__name__,
+            )
             return f"Failed to list events: {exc}"
+        self._trace(
+            "calendar.event.list.completed",
+            session_id=self.session_id,
+            result_count=len(events),
+        )
         if not events:
             return "No events found for this period."
         return "Upcoming events:\n" + "\n".join(
@@ -246,11 +332,34 @@ class AIService:
                 else AIMessage(content=content)
             )
         messages.append(HumanMessage(content=user_input))
-        final_state = await self.graph.ainvoke({"messages": messages})
+        self._trace(
+            "agent.request.started",
+            session_id=self.session_id,
+            model=self.model_name,
+            history_count=len(combined_history),
+            input_length=len(user_input),
+        )
+        try:
+            final_state = await self.graph.ainvoke({"messages": messages})
+        except Exception as exc:
+            self._trace(
+                "agent.request.failed",
+                severity="error",
+                session_id=self.session_id,
+                model=self.model_name,
+                error_type=type(exc).__name__,
+            )
+            raise
         content = final_state["messages"][-1].content
         final_response = content if isinstance(content, str) else str(content)
         self.memory.save_message(self.session_id, "human", user_input)
         self.memory.save_message(self.session_id, "ai", final_response)
+        self._trace(
+            "agent.request.completed",
+            session_id=self.session_id,
+            model=self.model_name,
+            response_length=len(final_response),
+        )
         return final_response
 
     async def summarize_thread(self, email_id: str) -> str:

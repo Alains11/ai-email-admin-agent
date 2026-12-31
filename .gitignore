@@ -7,3 +7,4 @@ agent_memory.db
 credentials.json
 token.json
 .DS_Store
+traces.jsonl
